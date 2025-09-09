@@ -1,0 +1,1536 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Juego Arkanoid retro desarrollado en JavaScript con estilo cyberpunk">
+  <meta name="keywords" content="arkanoid, juego, retro, javascript, breakout, ladrillos">
+  <meta name="author" content="David Patiño">
+  <title>Arkanoid - David Patiño</title>
+  
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap');
+  
+  body {
+    background: linear-gradient(135deg, #1a0033 0%, #2d0066 25%, #4a0099 50%, #6600cc 75%, #8533ff 100%);
+    background-attachment: fixed;
+    position: relative;
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+    display: grid;
+    place-content: center;
+    font-family: 'Orbitron', monospace;
+    overflow: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-image: 
+      radial-gradient(circle at 20% 20%, rgba(255, 0, 255, 0.1) 0%, transparent 50%),
+      radial-gradient(circle at 80% 80%, rgba(0, 255, 255, 0.1) 0%, transparent 50%),
+      radial-gradient(circle at 60% 40%, rgba(255, 255, 0, 0.05) 0%, transparent 50%);
+    z-index: -1;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: 
+      repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(255, 0, 255, 0.02) 2px,
+        rgba(255, 0, 255, 0.02) 4px
+      );
+    z-index: -1;
+    animation: scanlines 0.1s linear infinite;
+  }
+
+  @keyframes scanlines {
+    0% { transform: translateY(0); }
+    100% { transform: translateY(4px); }
+  }
+
+  .game-container {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 30px;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px;
+  }
+
+  .game-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .sidebar {
+    width: 280px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    height: fit-content;
+  }
+
+  .game-info {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 448px;
+    padding: 10px 20px;
+    background: rgba(0, 0, 0, 0.8);
+    border: 2px solid #00ffff;
+    border-radius: 8px;
+    box-shadow: 0 0 15px rgba(0, 255, 255, 0.5);
+  }
+
+  .score-display {
+    color: #00ffff;
+    font-size: 18px;
+    font-weight: 700;
+    text-shadow: 0 0 10px #00ffff;
+  }
+
+  .level-display {
+    color: #ff00ff;
+    font-size: 16px;
+    font-weight: 700;
+    text-shadow: 0 0 10px #ff00ff;
+  }
+
+  .instructions {
+    background: rgba(0, 0, 0, 0.9);
+    border: 2px solid #ffff00;
+    border-radius: 8px;
+    padding: 20px;
+    color: #ffff00;
+    font-size: 14px;
+    text-align: center;
+    box-shadow: 0 0 15px rgba(255, 255, 0, 0.3);
+    line-height: 1.6;
+    height: 448px;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-evenly;
+  }
+
+  .instructions h2 {
+    margin: 0 0 15px 0;
+    color: #ff00ff;
+    text-shadow: 0 0 10px #ff00ff;
+    font-size: 18px;
+  }
+
+  .instructions h3 {
+    margin: 10px 0 5px 0;
+    color: #00ffff;
+    text-shadow: 0 0 8px #00ffff;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .instructions p {
+    margin: 10px 0;
+    font-size: 15px;
+  }
+
+  .instructions .game-tips {
+    margin-top: 20px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 0, 0.3);
+  }
+
+  .instructions .tip {
+    margin: 15px 0;
+    padding: 10px;
+    background: rgba(255, 255, 0, 0.1);
+    border-radius: 5px;
+    font-size: 13px;
+  }
+
+  .controls {
+    color: #00ffff;
+    font-weight: 700;
+  }
+
+  .mobile-controls {
+    color: #00ffff;
+    font-weight: 700;
+  }
+
+  .desktop-controls {
+    display: block;
+  }
+
+  canvas, #gameCanvas {
+    border: 6px solid #00ffff;
+    border-bottom: 6px solid #ff00ff;
+    background: url('./bkg.png') repeat;
+    margin: 0 auto;
+    display: block;
+    box-shadow: 
+      0 0 30px #00ffff,
+      0 0 60px #ff00ff,
+      inset 0 0 20px rgba(0, 0, 0, 0.5);
+    border-radius: 8px;
+    position: relative;
+  }
+
+  canvas::before, #gameCanvas::before {
+    content: '';
+    position: absolute;
+    top: -6px;
+    left: -6px;
+    right: -6px;
+    bottom: -6px;
+    background: linear-gradient(45deg, #00ffff, #ff00ff, #ffff00, #00ffff);
+    z-index: -1;
+    border-radius: 8px;
+    animation: borderGlow 2s ease-in-out infinite alternate;
+  }
+
+  @keyframes borderGlow {
+    0% { opacity: 0.5; }
+    100% { opacity: 1; }
+  }
+
+  /* Efecto de partículas flotantes */
+  .particle {
+    position: fixed;
+    width: 2px;
+    height: 2px;
+    background: #00ffff;
+    border-radius: 50%;
+    animation: float 4s ease-in-out infinite;
+    z-index: -1;
+  }
+
+  @keyframes float {
+    0%, 100% { 
+      transform: translateY(100vh) rotate(0deg);
+      opacity: 0;
+    }
+    10%, 90% {
+      opacity: 1;
+    }
+    50% {
+      transform: translateY(0) rotate(180deg);
+    }
+  }
+
+  /* Estilos del modal de inicio */
+  .game-modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(0, 0, 0, 0.8);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+    opacity: 1;
+    transition: opacity 0.5s ease-out;
+  }
+
+  .game-modal.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .modal-content {
+    background: linear-gradient(135deg, rgba(26, 0, 51, 0.95), rgba(102, 0, 204, 0.95));
+    border: 3px solid #00ffff;
+    border-radius: 20px;
+    padding: 40px;
+    text-align: center;
+    box-shadow: 
+      0 0 50px rgba(0, 255, 255, 0.7),
+      0 0 100px rgba(255, 0, 255, 0.5),
+      inset 0 0 30px rgba(0, 0, 0, 0.5);
+    max-width: 500px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .modal-content::before {
+    content: '';
+    position: absolute;
+    top: -2px;
+    left: -2px;
+    right: -2px;
+    bottom: -2px;
+    background: linear-gradient(45deg, #00ffff, #ff00ff, #ffff00, #00ffff);
+    z-index: -1;
+    border-radius: 20px;
+    animation: borderGlow 2s ease-in-out infinite alternate;
+  }
+
+  .modal-title {
+    font-size: 48px;
+    font-weight: 900;
+    color: #00ffff;
+    text-shadow: 
+      0 0 20px #00ffff,
+      0 0 40px #ff00ff;
+    margin-bottom: 20px;
+    animation: titlePulse 2s ease-in-out infinite alternate;
+  }
+
+  @keyframes titlePulse {
+    0% { 
+      text-shadow: 
+        0 0 20px #00ffff,
+        0 0 40px #ff00ff;
+    }
+    100% { 
+      text-shadow: 
+        0 0 30px #00ffff,
+        0 0 60px #ff00ff,
+        0 0 80px #ffff00;
+    }
+  }
+
+  .modal-subtitle {
+    font-size: 18px;
+    color: #ffff00;
+    margin-bottom: 30px;
+    text-shadow: 0 0 10px #ffff00;
+  }
+
+  .play-button {
+    background: linear-gradient(45deg, #ff00ff, #00ffff);
+    border: none;
+    border-radius: 15px;
+    padding: 15px 40px;
+    font-size: 24px;
+    font-weight: 700;
+    font-family: 'Orbitron', monospace;
+    color: #000;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 
+      0 0 20px rgba(255, 0, 255, 0.7),
+      0 0 40px rgba(0, 255, 255, 0.5);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+  }
+
+  .play-button:hover {
+    transform: scale(1.1);
+    box-shadow: 
+      0 0 30px rgba(255, 0, 255, 1),
+      0 0 60px rgba(0, 255, 255, 0.8);
+    background: linear-gradient(45deg, #00ffff, #ff00ff);
+  }
+
+  .play-button:active {
+    transform: scale(0.95);
+  }
+
+  .game-container.blurred {
+    filter: blur(5px);
+    pointer-events: none;
+  }
+
+  /* Modales de Game Over y Win */
+  .result-modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(0, 0, 0, 0.9);
+    backdrop-filter: blur(15px);
+    -webkit-backdrop-filter: blur(15px);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1001;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.5s ease-out;
+  }
+
+  .result-modal.show {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .result-content {
+    background: linear-gradient(135deg, rgba(26, 0, 51, 0.95), rgba(102, 0, 204, 0.95));
+    border: 3px solid #ff00ff;
+    border-radius: 20px;
+    padding: 40px;
+    text-align: center;
+    box-shadow: 
+      0 0 50px rgba(255, 0, 255, 0.7),
+      0 0 100px rgba(0, 255, 255, 0.5),
+      inset 0 0 30px rgba(0, 0, 0, 0.5);
+    max-width: 500px;
+    position: relative;
+    overflow: hidden;
+    transform: scale(0.8);
+    transition: transform 0.3s ease-out;
+  }
+
+  .result-modal.show .result-content {
+    transform: scale(1);
+  }
+
+  .result-content.win {
+    border-color: #00ffff;
+    box-shadow: 
+      0 0 50px rgba(0, 255, 255, 0.7),
+      0 0 100px rgba(255, 255, 0, 0.5),
+      inset 0 0 30px rgba(0, 0, 0, 0.5);
+  }
+
+  .result-title {
+    font-size: 48px;
+    font-weight: 900;
+    margin-bottom: 20px;
+    animation: titlePulse 2s ease-in-out infinite alternate;
+  }
+
+  .result-title.game-over {
+    color: #ff00ff;
+    text-shadow: 
+      0 0 20px #ff00ff,
+      0 0 40px #ff0080;
+  }
+
+  .result-title.win {
+    color: #00ffff;
+    text-shadow: 
+      0 0 20px #00ffff,
+      0 0 40px #ffff00;
+  }
+
+  .result-stats {
+    margin: 20px 0;
+    color: #ffff00;
+    font-size: 18px;
+  }
+
+  .result-stats div {
+    margin: 10px 0;
+    text-shadow: 0 0 10px #ffff00;
+  }
+
+  .result-buttons {
+    display: flex;
+    gap: 20px;
+    justify-content: center;
+    margin-top: 30px;
+  }
+
+  .result-button {
+    background: linear-gradient(45deg, #ff00ff, #00ffff);
+    border: none;
+    border-radius: 10px;
+    padding: 12px 25px;
+    font-size: 16px;
+    font-weight: 700;
+    font-family: 'Orbitron', monospace;
+    color: #000;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 
+      0 0 15px rgba(255, 0, 255, 0.5);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .result-button:hover {
+    transform: scale(1.05);
+    box-shadow: 
+      0 0 25px rgba(255, 0, 255, 0.8);
+  }
+
+  .result-button.secondary {
+    background: linear-gradient(45deg, #333, #666);
+    color: #fff;
+  }
+
+  /* Footer */
+  .game-footer {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: linear-gradient(90deg, rgba(26, 0, 51, 0.9), rgba(102, 0, 204, 0.9));
+    border-top: 2px solid #00ffff;
+    padding: 15px;
+    text-align: center;
+    color: #00ffff;
+    font-size: 14px;
+    font-weight: 400;
+    text-shadow: 0 0 10px #00ffff;
+    box-shadow: 0 -5px 20px rgba(0, 255, 255, 0.3);
+    z-index: 100;
+  }
+
+  .footer-text {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .heart {
+    color: #ff00ff;
+    font-size: 16px;
+    animation: heartbeat 1.5s ease-in-out infinite;
+  }
+
+  @keyframes heartbeat {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.2); }
+  }
+
+  /* Responsive Design */
+  
+  /* Tablets y pantallas medianas */
+  @media (max-width: 1024px) {
+    .game-container {
+      gap: 20px;
+      padding: 15px;
+    }
+    
+    .sidebar {
+      width: 260px;
+    }
+    
+    .instructions {
+      height: 420px;
+      padding: 18px;
+    }
+  }
+
+  /* Tablets pequeñas */
+  @media (max-width: 768px) {
+    body {
+      overflow-x: hidden;
+    }
+    
+    .game-container {
+      flex-direction: column;
+      align-items: center;
+      padding: 10px;
+      gap: 15px;
+      max-width: 100%;
+    }
+    
+    .sidebar {
+      width: 100%;
+      max-width: 448px;
+      order: 2;
+    }
+    
+    .game-area {
+      order: 1;
+    }
+    
+    .instructions {
+      height: auto;
+      min-height: 200px;
+      padding: 15px;
+    }
+    
+    .game-info {
+      width: 100%;
+      max-width: 448px;
+      padding: 8px 15px;
+      font-size: 14px;
+    }
+    
+    .score-display {
+      font-size: 16px;
+    }
+    
+    .level-display {
+      font-size: 14px;
+    }
+  }
+
+  /* Móviles grandes */
+  @media (max-width: 480px) {
+    .game-container {
+      padding: 8px;
+      gap: 12px;
+    }
+    
+    canvas, #gameCanvas {
+      width: 100%;
+      max-width: 360px;
+      height: auto;
+      aspect-ratio: 448/400;
+    }
+    
+    .game-info {
+      max-width: 360px;
+      padding: 6px 12px;
+      font-size: 12px;
+    }
+    
+    .score-display {
+      font-size: 14px;
+    }
+    
+    .level-display {
+      font-size: 12px;
+    }
+    
+    .instructions {
+      padding: 12px;
+      font-size: 13px;
+    }
+    
+    .instructions h2 {
+      font-size: 16px;
+    }
+    
+    .instructions h3 {
+      font-size: 13px;
+    }
+    
+    .tip {
+      padding: 8px;
+      font-size: 12px;
+      margin: 10px 0;
+    }
+    
+    /* Modales en móvil */
+    .modal-content {
+      margin: 20px;
+      padding: 30px 20px;
+      max-width: calc(100% - 40px);
+    }
+    
+    .modal-title {
+      font-size: 36px;
+    }
+    
+    .modal-subtitle {
+      font-size: 16px;
+    }
+    
+    .play-button {
+      padding: 12px 30px;
+      font-size: 20px;
+    }
+    
+    .result-content {
+      margin: 20px;
+      padding: 25px 15px;
+      max-width: calc(100% - 40px);
+    }
+    
+    .result-title {
+      font-size: 32px;
+    }
+    
+    .result-stats {
+      font-size: 16px;
+    }
+    
+    .result-buttons {
+      flex-direction: column;
+      gap: 12px;
+    }
+    
+    .result-button {
+      padding: 10px 20px;
+      font-size: 14px;
+      width: 100%;
+      max-width: 200px;
+    }
+    
+    /* Footer en móvil */
+    .game-footer {
+      position: relative;
+      margin-top: 20px;
+      padding: 12px;
+    }
+    
+    .footer-text {
+      font-size: 12px;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    /* Controles específicos para móvil */
+    .mobile-controls {
+      display: block !important;
+      color: #ff00ff;
+      font-weight: 700;
+      background: rgba(255, 0, 255, 0.1);
+      padding: 8px;
+      border-radius: 5px;
+      border: 1px solid rgba(255, 0, 255, 0.3);
+    }
+
+    .desktop-controls {
+      display: none !important;
+    }
+
+    /* Mejorar área táctil del canvas */
+    canvas, #gameCanvas {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+  }
+
+  /* Móviles pequeños */
+  @media (max-width: 360px) {
+    .game-container {
+      padding: 5px;
+    }
+    
+    canvas, #gameCanvas {
+      max-width: 320px;
+    }
+    
+    .game-info {
+      max-width: 320px;
+      padding: 5px 10px;
+    }
+    
+    .instructions {
+      padding: 10px;
+      font-size: 12px;
+    }
+    
+    .instructions h2 {
+      font-size: 14px;
+    }
+    
+    .instructions h3 {
+      font-size: 12px;
+    }
+    
+    .tip {
+      padding: 6px;
+      font-size: 11px;
+    }
+    
+    .modal-content {
+      margin: 15px;
+      padding: 20px 15px;
+    }
+    
+    .modal-title {
+      font-size: 28px;
+    }
+    
+    .play-button {
+      padding: 10px 25px;
+      font-size: 18px;
+    }
+    
+    .result-content {
+      margin: 15px;
+      padding: 20px 12px;
+    }
+    
+    .result-title {
+      font-size: 28px;
+    }
+  }
+
+  /* Orientación horizontal en móviles */
+  @media (max-height: 500px) and (orientation: landscape) {
+    .game-container {
+      flex-direction: row;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 15px;
+      padding: 5px;
+    }
+    
+    .sidebar {
+      width: 200px;
+      order: 2;
+    }
+    
+    .game-area {
+      order: 1;
+    }
+    
+    canvas, #gameCanvas {
+      max-width: 280px;
+      max-height: 250px;
+    }
+    
+    .instructions {
+      height: 250px;
+      padding: 10px;
+      font-size: 11px;
+    }
+    
+    .instructions h2 {
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+    
+    .instructions h3 {
+      font-size: 11px;
+      margin: 5px 0 3px 0;
+    }
+    
+    .tip {
+      padding: 5px;
+      margin: 5px 0;
+      font-size: 10px;
+    }
+    
+    .game-footer {
+      position: relative;
+      margin-top: 10px;
+      padding: 8px;
+    }
+    
+    .modal-content, .result-content {
+      padding: 15px;
+      margin: 10px;
+    }
+    
+    .modal-title, .result-title {
+      font-size: 24px;
+    }
+  }
+  </style>
+
+</head>
+
+<body>
+  <!-- Modal de Inicio -->
+  <div class="game-modal" id="startModal">
+    <div class="modal-content">
+      <h1 class="modal-title">ARKANOID</h1>
+      <p class="modal-subtitle">¿Estás listo para el desafío retro?</p>
+      <button class="play-button" id="playButton">▶ PLAY</button>
+    </div>
+  </div>
+
+  <!-- Modal de Game Over -->
+  <div class="result-modal" id="gameOverModal">
+    <div class="result-content">
+      <h1 class="result-title game-over">GAME OVER</h1>
+      <div class="result-stats">
+        <div>Puntuación Final: <span id="finalScore">0</span></div>
+        <div>Nivel Alcanzado: <span id="finalLevel">1</span></div>
+      </div>
+      <div class="result-buttons">
+        <button class="result-button" id="playAgainButton">Jugar de Nuevo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Victoria -->
+  <div class="result-modal" id="winModal">
+    <div class="result-content win">
+      <h1 class="result-title win">¡VICTORIA!</h1>
+      <div class="result-stats">
+        <div>¡Felicidades! Has completado el nivel</div>
+        <div>Puntuación: <span id="winScore">0</span></div>
+        <div>Nivel: <span id="winLevel">1</span></div>
+      </div>
+      <div class="result-buttons">
+        <button class="result-button" id="continueButton">Continuar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contenedor Principal del Juego -->
+  <main class="game-container blurred" id="gameContainer">
+    <!-- Área del Juego -->
+    <section class="game-area">
+      <header class="game-info">
+        <div class="score-display">
+          PUNTUACIÓN: <span id="score">0</span>
+        </div>
+        <div class="level-display">
+          NIVEL: <span id="level">1</span>
+        </div>
+      </header>
+      
+      <canvas id="gameCanvas" width="448" height="400" role="img" aria-label="Área de juego Arkanoid"></canvas>
+    </section>
+    
+    <!-- Barra Lateral con Instrucciones -->
+    <aside class="sidebar">
+      <section class="instructions">
+        <div>
+          <h2>🎮 ARKANOID RETRO 🎮</h2>
+          <h3>Controles:</h3>
+          <p class="desktop-controls">← → o A/D para mover la paleta</p>
+          <p class="mobile-controls" style="display: none;">👆 Toca y arrastra para mover la paleta</p>
+        </div>
+        
+        <div>
+          <h3>Objetivo:</h3>
+          <p>Destruye todos los ladrillos para ganar puntos</p>
+          <p>¡No dejes que la pelota toque el suelo!</p>
+        </div>
+        
+        <div class="game-tips">
+          <div class="tip">
+            💡 <strong>Tip:</strong> Cada nivel aumenta la velocidad y los puntos
+          </div>
+          <div class="tip">
+            ⭐ <strong>Bonus:</strong> 100 puntos × nivel por completar cada nivel
+          </div>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <!-- Footer -->
+  <footer class="game-footer">
+    <div class="footer-text">
+      <span>Desarrollado con</span>
+      <span class="heart" aria-label="amor">❤️</span>
+      <span>por David Patiño</span>
+    </div>
+  </footer>
+
+  <!-- Recursos del Juego -->
+  <img hidden id="sprite" src="./sprite.png" alt="Sprite de la paleta de Arkanoid" />
+  <img hidden id="bricks" src="./bricks.png" alt="Sprites de los ladrillos de Arkanoid" />
+
+  <script>
+    const canvas = document.querySelector('#gameCanvas')
+    const ctx = canvas.getContext('2d')
+
+  const $sprite = document.querySelector('#sprite')
+  const $bricks = document.querySelector('#bricks')
+  const $score = document.querySelector('#score')
+  const $level = document.querySelector('#level')
+  const $startModal = document.querySelector('#startModal')
+  const $playButton = document.querySelector('#playButton')
+  const $gameContainer = document.querySelector('#gameContainer')
+  const $gameOverModal = document.querySelector('#gameOverModal')
+  const $winModal = document.querySelector('#winModal')
+  const $playAgainButton = document.querySelector('#playAgainButton')
+  const $continueButton = document.querySelector('#continueButton')
+  const $finalScore = document.querySelector('#finalScore')
+  const $finalLevel = document.querySelector('#finalLevel')
+  const $winScore = document.querySelector('#winScore')
+  const $winLevel = document.querySelector('#winLevel')
+
+  canvas.width = 448
+  canvas.height = 400
+
+  // Variables para manejo responsive
+  let canvasScale = 1
+  let isMobile = window.innerWidth <= 480
+
+  // Función para ajustar el canvas en dispositivos móviles
+  function adjustCanvasForMobile() {
+    const mobileControls = document.querySelector('.mobile-controls')
+    const desktopControls = document.querySelector('.desktop-controls')
+    
+    if (window.innerWidth <= 480) {
+      isMobile = true
+      const containerWidth = Math.min(window.innerWidth - 16, 360)
+      canvasScale = containerWidth / 448
+      canvas.style.width = containerWidth + 'px'
+      canvas.style.height = (400 * canvasScale) + 'px'
+      
+      // Mostrar controles móviles
+      if (mobileControls && desktopControls) {
+        mobileControls.style.display = 'block'
+        desktopControls.style.display = 'none'
+      }
+    } else {
+      isMobile = false
+      canvasScale = 1
+      canvas.style.width = '448px'
+      canvas.style.height = '400px'
+      
+      // Mostrar controles desktop
+      if (mobileControls && desktopControls) {
+        mobileControls.style.display = 'none'
+        desktopControls.style.display = 'block'
+      }
+    }
+  }
+
+  // Ajustar canvas al cargar y al cambiar tamaño
+  adjustCanvasForMobile()
+  window.addEventListener('resize', adjustCanvasForMobile)
+
+  /* Variables de nuestro juego */
+
+  /* VARIABLES DE LA PELOTA */
+  const ballRadius = 3;
+  // posicion de la pelota
+  let x = canvas.width / 2
+  let y = canvas.height - 30
+  // velocidad de la pelota
+  let dx = -3
+  let dy = -3
+
+  /* VARIABLES DE LA PALETA */
+  const PADDLE_SENSITIVITY = 8
+
+  const paddleHeight = 10;
+  const paddleWidth = 50;
+
+  let paddleX = (canvas.width - paddleWidth) / 2
+  let paddleY = canvas.height - paddleHeight - 10
+
+  let rightPressed = false
+  let leftPressed = false
+
+  /* VARIABLES DE LOS LADRILLOS */
+  const brickRowCount = 6;
+  const brickColumnCount = 13;
+  const brickWidth = 32;
+  const brickHeight = 16;
+  const brickPadding = 0;
+  const brickOffsetTop = 80;
+  const brickOffsetLeft = 16;
+  const bricks = [];
+
+  /* VARIABLES DEL JUEGO */
+  let score = 0
+  let level = 1
+  let bricksDestroyed = 0
+  const POINTS_PER_BRICK = 10
+  const BRICKS_PER_LEVEL = brickRowCount * brickColumnCount
+  let gameStarted = false
+  let gameOver = false
+
+  const BRICK_STATUS = {
+    ACTIVE: 1,
+    DESTROYED: 0
+  }
+
+  for (let c = 0; c < brickColumnCount; c++) {
+    bricks[c] = [] // inicializamos con un array vacio
+    for (let r = 0; r < brickRowCount; r++) {
+      // calculamos la posicion del ladrillo en la pantalla
+      const brickX = c * (brickWidth + brickPadding) + brickOffsetLeft
+      const brickY = r * (brickHeight + brickPadding) + brickOffsetTop
+      // Asignar un color aleatorio a cada ladrillo
+      const random = Math.floor(Math.random() * 8)
+      // Guardamos la información de cada ladrillo
+      bricks[c][r] = {
+        x: brickX,
+        y: brickY,
+        status: BRICK_STATUS.ACTIVE,
+        color: random
+      }
+    }
+  }
+
+  function updateScore(points) {
+    score += points
+    $score.textContent = score
+  }
+
+  function updateLevel() {
+    level++
+    $level.textContent = level
+  }
+
+  function resetLevel() {
+    bricksDestroyed = 0
+    // Reiniciar posición de la pelota
+    x = canvas.width / 2
+    y = canvas.height - 30
+    // Aumentar ligeramente la velocidad
+    dx = dx > 0 ? dx + 0.5 : dx - 0.5
+    dy = dy > 0 ? dy + 0.5 : dy - 0.5
+    
+    // Regenerar ladrillos
+    for (let c = 0; c < brickColumnCount; c++) {
+      for (let r = 0; r < brickRowCount; r++) {
+        bricks[c][r].status = BRICK_STATUS.ACTIVE
+        // Nuevos colores aleatorios para el nuevo nivel
+        bricks[c][r].color = Math.floor(Math.random() * 8)
+      }
+    }
+    
+    updateLevel()
+  }
+
+  function showGameOver() {
+    gameOver = true
+    $finalScore.textContent = score
+    $finalLevel.textContent = level
+    
+    setTimeout(() => {
+      $gameOverModal.classList.add('show')
+      $gameContainer.classList.add('blurred')
+    }, 500)
+  }
+
+  function showWin() {
+    $winScore.textContent = score
+    $winLevel.textContent = level
+    
+    setTimeout(() => {
+      $winModal.classList.add('show')
+      $gameContainer.classList.add('blurred')
+    }, 1000)
+  }
+
+  function hideAllModals() {
+    $startModal.classList.add('hidden')
+    $gameOverModal.classList.remove('show')
+    $winModal.classList.remove('show')
+    $gameContainer.classList.remove('blurred')
+  }
+
+  function startGame() {
+    gameStarted = true
+    hideAllModals()
+    
+    // Pequeño delay para la animación
+    setTimeout(() => {
+      draw()
+    }, 500)
+  }
+
+  function resetGame() {
+    gameStarted = false
+    gameOver = false
+    score = 0
+    level = 1
+    bricksDestroyed = 0
+    
+    // Reiniciar posición de la pelota
+    x = canvas.width / 2
+    y = canvas.height - 30
+    dx = -3
+    dy = -3
+    
+    // Reiniciar posición de la paleta
+    paddleX = (canvas.width - paddleWidth) / 2
+    
+    // Regenerar todos los ladrillos
+    for (let c = 0; c < brickColumnCount; c++) {
+      for (let r = 0; r < brickRowCount; r++) {
+        bricks[c][r].status = BRICK_STATUS.ACTIVE
+        bricks[c][r].color = Math.floor(Math.random() * 8)
+      }
+    }
+    
+    // Actualizar UI
+    $score.textContent = score
+    $level.textContent = level
+    
+    // Mostrar modal de inicio
+    hideAllModals()
+    $startModal.classList.remove('hidden')
+    $gameContainer.classList.add('blurred')
+  }
+
+  function restartGame() {
+    gameStarted = true
+    gameOver = false
+    score = 0
+    level = 1
+    bricksDestroyed = 0
+    
+    // Reiniciar posición de la pelota
+    x = canvas.width / 2
+    y = canvas.height - 30
+    dx = -3
+    dy = -3
+    
+    // Reiniciar posición de la paleta
+    paddleX = (canvas.width - paddleWidth) / 2
+    
+    // Regenerar todos los ladrillos
+    for (let c = 0; c < brickColumnCount; c++) {
+      for (let r = 0; r < brickRowCount; r++) {
+        bricks[c][r].status = BRICK_STATUS.ACTIVE
+        bricks[c][r].color = Math.floor(Math.random() * 8)
+      }
+    }
+    
+    // Actualizar UI
+    $score.textContent = score
+    $level.textContent = level
+    
+    // Ocultar modales e iniciar juego directamente
+    hideAllModals()
+    
+    // Pequeño delay para la animación y luego iniciar
+    setTimeout(() => {
+      draw()
+    }, 500)
+  }
+
+  function checkLevelComplete() {
+    if (bricksDestroyed >= BRICKS_PER_LEVEL) {
+      updateScore(100 * level) // Bonus por completar nivel
+      showWin()
+    }
+  }
+
+  function continueToNextLevel() {
+    bricksDestroyed = 0
+    // Reiniciar posición de la pelota
+    x = canvas.width / 2
+    y = canvas.height - 30
+    // Aumentar ligeramente la velocidad
+    dx = dx > 0 ? dx + 0.5 : dx - 0.5
+    dy = dy > 0 ? dy + 0.5 : dy - 0.5
+    
+    // Regenerar ladrillos
+    for (let c = 0; c < brickColumnCount; c++) {
+      for (let r = 0; r < brickRowCount; r++) {
+        bricks[c][r].status = BRICK_STATUS.ACTIVE
+        // Nuevos colores aleatorios para el nuevo nivel
+        bricks[c][r].color = Math.floor(Math.random() * 8)
+      }
+    }
+    
+    updateLevel()
+    hideAllModals()
+    
+    // Continuar el juego
+    setTimeout(() => {
+      draw()
+    }, 500)
+  }
+
+  function drawBall() {
+    ctx.beginPath() // iniciar el trazado
+    ctx.arc(x, y, ballRadius, 0, Math.PI * 2)
+    ctx.fillStyle = '#fff'
+    ctx.fill()
+    ctx.closePath() // terminar el trazado
+  }
+
+  function drawPaddle() {
+    ctx.drawImage(
+      $sprite, // imagen
+      29, // clipX: coordenadas de recorte
+      174, // clipY: coordenadas de recorte
+      paddleWidth, // el tamaño del recorte
+      paddleHeight, // tamaño del recorte
+      paddleX, // posición X del dibujo
+      paddleY, // posición Y del dibujo
+      paddleWidth, // ancho del dibujo
+      paddleHeight // alto del dibujo
+    )
+  }
+
+  function drawBricks() {
+    for (let c = 0; c < brickColumnCount; c++) {
+      for (let r = 0; r < brickRowCount; r++) {
+        const currentBrick = bricks[c][r]
+        if (currentBrick.status === BRICK_STATUS.DESTROYED) continue;
+
+        const clipX = currentBrick.color * 32
+
+        ctx.drawImage(
+          $bricks,
+          clipX,
+          0,
+          brickWidth, // 31
+          brickHeight, // 14
+          currentBrick.x,
+          currentBrick.y,
+          brickWidth,
+          brickHeight
+        )
+      }
+    }
+  }
+
+  function drawUI() {
+    ctx.fillStyle = '#00ffff'
+    ctx.font = '12px Orbitron'
+    ctx.fillText(`FPS: ${framesPerSec}`, 5, 15)
+    ctx.fillText(`Ladrillos restantes: ${BRICKS_PER_LEVEL - bricksDestroyed}`, 5, 35)
+  }
+
+  function collisionDetection() {
+    for (let c = 0; c < brickColumnCount; c++) {
+      for (let r = 0; r < brickRowCount; r++) {
+        const currentBrick = bricks[c][r]
+        if (currentBrick.status === BRICK_STATUS.DESTROYED) continue;
+
+        const isBallSameXAsBrick =
+          x > currentBrick.x &&
+          x < currentBrick.x + brickWidth
+
+        const isBallSameYAsBrick =
+          y > currentBrick.y &&
+          y < currentBrick.y + brickHeight
+
+        if (isBallSameXAsBrick && isBallSameYAsBrick) {
+          dy = -dy
+          currentBrick.status = BRICK_STATUS.DESTROYED
+          
+          // Actualizar puntuación
+          updateScore(POINTS_PER_BRICK * level) // Más puntos en niveles superiores
+          bricksDestroyed++
+          
+          // Verificar si se completó el nivel
+          checkLevelComplete()
+        }
+      }
+    }
+  }
+
+  function ballMovement() {
+    // rebotar las pelotas en los laterales
+    if (
+      x + dx > canvas.width - ballRadius || // la pared derecha
+      x + dx < ballRadius // la pared izquierda
+    ) {
+      dx = -dx
+    }
+
+    // rebotar en la parte de arriba
+    if (y + dy < ballRadius) {
+      dy = -dy
+    }
+
+    // la pelota toca la pala
+    const isBallSameXAsPaddle =
+      x > paddleX &&
+      x < paddleX + paddleWidth
+
+    const isBallTouchingPaddle =
+      y + dy > paddleY
+
+    if (isBallSameXAsPaddle && isBallTouchingPaddle) {
+      dy = -dy // cambiamos la dirección de la pelota
+    } else if ( // la pelota toca el suelo
+      y + dy > canvas.height - ballRadius || y + dy > paddleY + paddleHeight
+    ) {
+      console.log('Game Over')
+      showGameOver()
+    }
+
+    // mover la pelota
+    x += dx
+    y += dy
+  }
+
+  function paddleMovement() {
+    if (rightPressed && paddleX < canvas.width - paddleWidth) {
+      paddleX += PADDLE_SENSITIVITY
+    } else if (leftPressed && paddleX > 0) {
+      paddleX -= PADDLE_SENSITIVITY
+    }
+  }
+
+  function cleanCanvas() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+  }
+
+  function initEvents() {
+    // Eventos de teclado
+    document.addEventListener('keydown', keyDownHandler)
+    document.addEventListener('keyup', keyUpHandler)
+
+    // Eventos táctiles para móviles
+    canvas.addEventListener('touchstart', touchStartHandler, { passive: false })
+    canvas.addEventListener('touchmove', touchMoveHandler, { passive: false })
+    canvas.addEventListener('touchend', touchEndHandler, { passive: false })
+
+    // Variables para controles táctiles
+    let touchStartX = 0
+    let touchCurrentX = 0
+    let isTouching = false
+
+    function keyDownHandler(event) {
+      const { key } = event
+      if (key === 'Right' || key === 'ArrowRight' || key.toLowerCase() === 'd') {
+        rightPressed = true
+      } else if (key === 'Left' || key === 'ArrowLeft' || key.toLowerCase() === 'a') {
+        leftPressed = true
+      }
+    }
+
+    function keyUpHandler(event) {
+      const { key } = event
+      if (key === 'Right' || key === 'ArrowRight' || key.toLowerCase() === 'd') {
+        rightPressed = false
+      } else if (key === 'Left' || key === 'ArrowLeft' || key.toLowerCase() === 'a') {
+        leftPressed = false
+      }
+    }
+
+    function touchStartHandler(event) {
+      event.preventDefault()
+      if (!gameStarted) return
+      
+      const touch = event.touches[0]
+      const rect = canvas.getBoundingClientRect()
+      touchStartX = touch.clientX - rect.left
+      touchCurrentX = touchStartX
+      isTouching = true
+    }
+
+    function touchMoveHandler(event) {
+      event.preventDefault()
+      if (!gameStarted || !isTouching) return
+      
+      const touch = event.touches[0]
+      const rect = canvas.getBoundingClientRect()
+      touchCurrentX = touch.clientX - rect.left
+      
+      // Calcular la posición de la paleta basada en el toque
+      const canvasWidth = rect.width
+      const touchRatio = touchCurrentX / canvasWidth
+      const newPaddleX = (touchRatio * canvas.width) - (paddleWidth / 2)
+      
+      // Asegurar que la paleta no salga del canvas
+      paddleX = Math.max(0, Math.min(canvas.width - paddleWidth, newPaddleX))
+    }
+
+    function touchEndHandler(event) {
+      event.preventDefault()
+      isTouching = false
+      rightPressed = false
+      leftPressed = false
+    }
+
+    // Prevenir zoom en dispositivos móviles
+    document.addEventListener('touchstart', function(event) {
+      if (event.touches.length > 1) {
+        event.preventDefault()
+      }
+    }, { passive: false })
+
+    document.addEventListener('gesturestart', function(event) {
+      event.preventDefault()
+    })
+  }
+
+  // a que velocidad de fps queremos que renderice nuestro juego
+  const fps = 60
+  
+  let msPrev = window.performance.now()
+  let msFPSPrev = window.performance.now() + 1000;
+  const msPerFrame = 1000 / fps
+  let frames = 0
+  let framesPerSec = fps;
+
+  function draw() {
+    if (gameOver || !gameStarted) return
+    
+    window.requestAnimationFrame(draw)
+
+    const msNow = window.performance.now()
+    const msPassed = msNow - msPrev
+
+    if (msPassed < msPerFrame) return
+
+    const excessTime = msPassed % msPerFrame
+    msPrev = msNow - excessTime
+
+    frames++
+
+    if (msFPSPrev < msNow)
+    {
+      msFPSPrev = window.performance.now() + 1000
+      framesPerSec = frames;
+      frames = 0;
+    }
+
+    // ... render code
+    cleanCanvas()
+    // hay que dibujar los elementos
+    drawBall()
+    drawPaddle()
+    drawBricks()
+    drawUI()
+
+    // colisiones y movimientos
+    collisionDetection()
+    ballMovement()
+    paddleMovement()
+
+  }
+
+  initEvents()
+
+  // Inicializar UI
+  $score.textContent = score
+  $level.textContent = level
+
+  // Event listener para el botón de play
+  $playButton.addEventListener('click', startGame)
+
+  // Event listeners para los modales de resultado
+  $playAgainButton.addEventListener('click', restartGame)
+  $continueButton.addEventListener('click', continueToNextLevel)
+
+  // También permitir iniciar con Enter o Espacio
+  document.addEventListener('keydown', (event) => {
+    if (!gameStarted && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault()
+      startGame()
+    }
+  })
+
+  // Crear partículas flotantes para el ambiente retro
+  function createParticles() {
+    for (let i = 0; i < 20; i++) {
+      setTimeout(() => {
+        const particle = document.createElement('div');
+        particle.className = 'particle';
+        particle.style.left = Math.random() * 100 + '%';
+        particle.style.animationDelay = Math.random() * 4 + 's';
+        particle.style.animationDuration = (3 + Math.random() * 2) + 's';
+        
+        // Colores aleatorios retro
+        const colors = ['#00ffff', '#ff00ff', '#ffff00', '#ff0080', '#80ff00'];
+        particle.style.background = colors[Math.floor(Math.random() * colors.length)];
+        particle.style.boxShadow = `0 0 6px ${particle.style.background}`;
+        
+        document.body.appendChild(particle);
+        
+        // Remover la partícula después de la animación
+        setTimeout(() => {
+          if (particle.parentNode) {
+            particle.parentNode.removeChild(particle);
+          }
+        }, 6000);
+      }, i * 200);
+    }
+    
+    // Repetir el proceso cada 8 segundos
+    setTimeout(createParticles, 8000);
+  }
+
+  // Iniciar las partículas
+  createParticles();
+  </script>
+</body>
+</html>
